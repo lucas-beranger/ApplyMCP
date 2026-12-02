@@ -1,28 +1,32 @@
 services:
   backend:
-    image: registry.lucas-beranger.fr/applymcp/api-spring:latest
+    build: ./api-spring
     container_name: applymcp-backend
     restart: unless-stopped
-    ports:
-      - "8081:8080"
     environment:
       SPRING_MONGODB_URI: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongo:27017/applymcp?authSource=admin
     depends_on:
-      - mongo
+      mongo:
+        condition: service_healthy
 
   frontend:
-    image: registry.lucas-beranger.fr/applymcp/frontend-react:latest
+    build: ./frontend-react
     container_name: applymcp-frontend
     restart: unless-stopped
-    ports:
-      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_started
 
   mongo:
-    image: mongo:4.4
+    image: mongo:8.0
     container_name: applymcp-mongo
     restart: unless-stopped
-    ports:
-      - "27017:27017"
+    healthcheck:
+      test: echo 'db.runCommand("isMaster").ok' | mongosh --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     volumes:
       - applymcp-mongo-data:/data/db
     environment:
