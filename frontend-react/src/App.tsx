@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/AppSidebar"
 import { Separator } from "@/components/ui/separator"
+import { useWideLayout } from "@/hooks/use-wide-layout"
 
 import { GET_FIRST_PROFILE } from "./graphql"
 import DashboardPage from "./pages/DashboardPage"
@@ -17,7 +18,8 @@ import EducationsPage from "./pages/EducationsPage"
 import ProjectsPage from "./pages/ProjectsPage"
 
 export function App() {
-  const { data, loading, error } = useQuery<any>(GET_FIRST_PROFILE)
+  const { data, loading, error } = useQuery(GET_FIRST_PROFILE)
+  const isWideLayout = useWideLayout()
 
   if (loading) {
     return (
@@ -46,8 +48,14 @@ export function App() {
   }
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
+    <SidebarProvider
+      key={isWideLayout ? "wide-layout" : "compact-layout"}
+      defaultOpen={isWideLayout}
+    >
+      <AppSidebar
+        collapsible={isWideLayout ? "icon" : "offcanvas"}
+        overlay={!isWideLayout}
+      />
       <SidebarInset>
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />

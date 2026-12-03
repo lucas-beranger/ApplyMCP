@@ -8,8 +8,11 @@ import {
 } from "../graphql"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
+import {
+  ExpandableRichTextContent,
+  RichTextEditor,
+} from "@/components/forms/RichTextEditor"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
   Dialog,
@@ -67,7 +70,7 @@ export default function EducationsPage({ profileId }: EducationsPageProps) {
     data,
     loading: queryLoading,
     error: queryError,
-  } = useQuery<any>(GET_PERSON, {
+  } = useQuery(GET_PERSON, {
     variables: { id: profileId },
   })
 
@@ -91,6 +94,13 @@ export default function EducationsPage({ profileId }: EducationsPageProps) {
   )
 
   const educations = data?.getPerson?.educations || []
+  const sortedEducations = educations
+    .map((education: any, index: number) => ({ education, index }))
+    .sort((a, b) => {
+      const aDate = a.education.endDate || a.education.startDate || ""
+      const bDate = b.education.endDate || b.education.startDate || ""
+      return bDate.localeCompare(aDate)
+    })
 
   // Modals state
   const [isAddOpen, setIsAddOpen] = useState(false)
@@ -187,6 +197,7 @@ export default function EducationsPage({ profileId }: EducationsPageProps) {
     isEdit: boolean,
     data: EducationForm,
     handleDataChange: typeof handleInputChange,
+    onDescriptionChange: (value: string) => void,
     onSubmit: (e: React.FormEvent) => void,
     loading: boolean
   ) => (
@@ -241,12 +252,10 @@ export default function EducationsPage({ profileId }: EducationsPageProps) {
 
       <div className="space-y-2">
         <Label>Description</Label>
-        <Textarea
-          name="description"
+        <RichTextEditor
           value={data.description}
-          onChange={handleDataChange}
+          onChange={onDescriptionChange}
           placeholder="Cours principaux, projets, mentions..."
-          rows={4}
         />
       </div>
 
@@ -289,6 +298,7 @@ export default function EducationsPage({ profileId }: EducationsPageProps) {
               false,
               formData,
               handleInputChange,
+              (description) => setFormData((current) => ({ ...current, description })),
               handleAddEducation,
               addLoading
             )}
@@ -313,6 +323,8 @@ export default function EducationsPage({ profileId }: EducationsPageProps) {
             true,
             editFormData,
             handleEditInputChange,
+            (description) =>
+              setEditFormData((current) => ({ ...current, description })),
             handleUpdateEducation,
             editLoading
           )}
@@ -337,7 +349,7 @@ export default function EducationsPage({ profileId }: EducationsPageProps) {
         </div>
       ) : (
         <div className="relative space-y-6 pb-6 before:absolute before:inset-0 before:ml-5 before:h-full before:w-0.5 before:-translate-x-px before:bg-gradient-to-b before:from-transparent before:via-border before:to-transparent md:before:mx-auto md:before:translate-x-0">
-          {educations.map((edu: any, index: number) => (
+          {sortedEducations.map(({ education: edu, index }) => (
             <div
               key={index}
               className="group relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse"
@@ -422,9 +434,11 @@ export default function EducationsPage({ profileId }: EducationsPageProps) {
                 </div>
 
                 {edu.description && (
-                  <p className="text-sm leading-relaxed whitespace-pre-line text-foreground/90">
-                    {edu.description}
-                  </p>
+                  <ExpandableRichTextContent
+                    id={`education-description-${index}`}
+                    value={edu.description}
+                    className="mb-3 text-sm leading-relaxed text-foreground/90"
+                  />
                 )}
               </div>
             </div>

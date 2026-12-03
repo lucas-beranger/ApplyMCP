@@ -6,11 +6,9 @@ import {
   UPDATE_PROJECT,
   GET_PERSON,
 } from "../graphql"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { SkillBadges } from "@/components/SkillBadges"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
   Dialog,
@@ -33,7 +31,6 @@ import {
 import {
   AlertCircle,
   Plus,
-  X,
   Globe,
   Code2,
   FolderGit2,
@@ -41,25 +38,18 @@ import {
   Trash2,
 } from "lucide-react"
 import { toast } from "sonner"
+import { type SkillGroup } from "@/components/forms/SkillGroupEditor"
+import { ExpandableRichTextContent } from "@/components/forms/RichTextEditor"
+import {
+  ProjectForm,
+  type ProjectFormData,
+} from "@/features/projects/ProjectForm"
 
 interface ProjectsPageProps {
   profileId: string
 }
 
-interface ProjectForm {
-  title: string
-  description: string
-  year: string
-  repositoryUrl: string
-  liveDemoUrl: string
-}
-
-interface SkillGroup {
-  type: string
-  names: string
-}
-
-const emptyForm = {
+const emptyForm: ProjectFormData = {
   title: "",
   description: "",
   year: "",
@@ -72,7 +62,7 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
     data,
     loading: queryLoading,
     error: queryError,
-  } = useQuery<any>(GET_PERSON, {
+  } = useQuery(GET_PERSON, {
     variables: { id: profileId },
   })
 
@@ -93,18 +83,26 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
   })
 
   const projects = data?.getPerson?.projects || []
+  const sortedProjects = projects
+    .map((project: any, index: number) => ({ project, index }))
+    .sort((a, b) => {
+      const aYear = Number.parseInt(a.project.year, 10)
+      const bYear = Number.parseInt(b.project.year, 10)
+      return (Number.isNaN(bYear) ? -Infinity : bYear) -
+        (Number.isNaN(aYear) ? -Infinity : aYear)
+    })
 
   // Modals state
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
 
-  const [formData, setFormData] = useState<ProjectForm>(emptyForm)
+  const [formData, setFormData] = useState<ProjectFormData>(emptyForm)
   const [skillGroups, setSkillGroups] = useState<SkillGroup[]>([
     { type: "", names: "" },
   ])
 
   const [editIndex, setEditIndex] = useState<number | null>(null)
-  const [editFormData, setEditFormData] = useState<ProjectForm>(emptyForm)
+  const [editFormData, setEditFormData] = useState<ProjectFormData>(emptyForm)
   const [editSkillGroups, setEditSkillGroups] = useState<SkillGroup[]>([
     { type: "", names: "" },
   ])
@@ -124,17 +122,25 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
   }
 
   const handleInputChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
   const handleEditInputChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const { name, value } = e.target
     setEditFormData((prev) => ({ ...prev, [name]: value }))
+  }
+
+  const handleDescriptionChange = (description: string) => {
+    setFormData((prev) => ({ ...prev, description }))
+  }
+
+  const handleEditDescriptionChange = (description: string) => {
+    setEditFormData((prev) => ({ ...prev, description }))
   }
 
   const handleSkillGroupChange = (
@@ -179,12 +185,10 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
     })
 
     const groupedSkills = (p.skills || []).reduce(
-      (
-        acc: Record<string, string[]>,
-        skill: { type: string; name: string }
-      ) => {
-        if (!acc[skill.type]) acc[skill.type] = []
-        acc[skill.type].push(skill.name)
+      (acc: Record<string, string[]>, skill) => {
+        const type = skill.type ?? "Autre"
+        if (!acc[type]) acc[type] = []
+        if (skill.name) acc[type].push(skill.name)
         return acc
       },
       {}
@@ -261,127 +265,6 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
     removeError?.message
 
   // Formulaire réutilisable
-  const renderForm = (
-    isEdit: boolean,
-    data: ProjectForm,
-    handleDataChange: typeof handleInputChange,
-    groups: SkillGroup[],
-    handleGroupChange: typeof handleSkillGroupChange,
-    addGroup: () => void,
-    removeGroup: (idx: number) => void,
-    onSubmit: (e: React.FormEvent) => void,
-    loading: boolean
-  ) => (
-    <form
-      onSubmit={onSubmit}
-      className="max-h-[70vh] space-y-4 overflow-y-auto px-1 pt-4"
-    >
-      <div className="space-y-2">
-        <Label>Titre du projet *</Label>
-        <Input
-          name="title"
-          value={data.title}
-          onChange={handleDataChange}
-          required
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label>Description</Label>
-        <Textarea
-          name="description"
-          value={data.description}
-          onChange={handleDataChange}
-          placeholder="Rôle, contexte, fonctionnalités..."
-          rows={4}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label>Année</Label>
-        <Input
-          name="year"
-          value={data.year}
-          onChange={handleDataChange}
-          placeholder="ex: 2024"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label>URL du code (Repository)</Label>
-          <Input
-            type="url"
-            name="repositoryUrl"
-            value={data.repositoryUrl}
-            onChange={handleDataChange}
-            placeholder="https://github.com/..."
-          />
-        </div>
-        <div className="space-y-2">
-          <Label>URL de la démo (Live)</Label>
-          <Input
-            type="url"
-            name="liveDemoUrl"
-            value={data.liveDemoUrl}
-            onChange={handleDataChange}
-            placeholder="https://..."
-          />
-        </div>
-      </div>
-
-      <div className="space-y-3">
-        <Label>Technologies et Compétences</Label>
-        {groups.map((group, index) => (
-          <div key={index} className="flex items-center gap-2">
-            <Input
-              value={group.type}
-              onChange={(e) => handleGroupChange(index, "type", e.target.value)}
-              placeholder="Type (ex: Backend)"
-              className="w-1/3"
-            />
-            <Input
-              value={group.names}
-              onChange={(e) =>
-                handleGroupChange(index, "names", e.target.value)
-              }
-              placeholder="Technos (séparées par une virgule)"
-              className="flex-1"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => removeGroup(index)}
-            >
-              <X className="size-4 text-destructive" />
-            </Button>
-          </div>
-        ))}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={addGroup}
-          className="w-full border-dashed"
-        >
-          <Plus className="mr-2 size-4" />
-          Ajouter un groupe de technologies
-        </Button>
-      </div>
-
-      <div className="flex justify-end pt-4">
-        <Button type="submit" disabled={loading} className="w-full sm:w-auto">
-          {loading
-            ? "Enregistrement..."
-            : isEdit
-              ? "Mettre à jour"
-              : "Ajouter le projet"}
-        </Button>
-      </div>
-    </form>
-  )
-
   return (
     <div className="mx-auto max-w-6xl p-6">
       <div className="mb-8 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
@@ -405,17 +288,18 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
             <DialogHeader>
               <DialogTitle>Ajouter un projet</DialogTitle>
             </DialogHeader>
-            {renderForm(
-              false,
-              formData,
-              handleInputChange,
-              skillGroups,
-              handleSkillGroupChange,
-              addSkillGroup,
-              removeSkillGroup,
-              handleAddProject,
-              addLoading
-            )}
+            <ProjectForm
+              value={formData}
+              skillGroups={skillGroups}
+              isEditing={false}
+              isSubmitting={addLoading}
+              onChange={handleInputChange}
+              onDescriptionChange={handleDescriptionChange}
+              onSkillGroupChange={handleSkillGroupChange}
+              onAddSkillGroup={addSkillGroup}
+              onRemoveSkillGroup={removeSkillGroup}
+              onSubmit={handleAddProject}
+            />
           </DialogContent>
         </Dialog>
       </div>
@@ -433,17 +317,18 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
           <DialogHeader>
             <DialogTitle>Modifier le projet</DialogTitle>
           </DialogHeader>
-          {renderForm(
-            true,
-            editFormData,
-            handleEditInputChange,
-            editSkillGroups,
-            handleEditSkillGroupChange,
-            addEditSkillGroup,
-            removeEditSkillGroup,
-            handleUpdateProject,
-            editLoading
-          )}
+          <ProjectForm
+            value={editFormData}
+            skillGroups={editSkillGroups}
+            isEditing
+            isSubmitting={editLoading}
+            onChange={handleEditInputChange}
+            onDescriptionChange={handleEditDescriptionChange}
+            onSkillGroupChange={handleEditSkillGroupChange}
+            onAddSkillGroup={addEditSkillGroup}
+            onRemoveSkillGroup={removeEditSkillGroup}
+            onSubmit={handleUpdateProject}
+          />
         </DialogContent>
       </Dialog>
 
@@ -465,11 +350,12 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {projects.map((project: any, index: number) => (
-            <div
-              key={index}
-              className="group flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-all hover:shadow-md"
-            >
+          {sortedProjects.map(({ project, index }) => {
+            return (
+              <div
+                key={index}
+                className="group flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-all hover:shadow-md"
+              >
               {/* Header Card */}
               <div className="relative border-b bg-muted/20 p-5">
                 <div className="flex items-start justify-between">
@@ -538,23 +424,19 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
               {/* Body Card */}
               <div className="flex flex-1 flex-col p-5">
                 {project.description && (
-                  <p className="mb-4 flex-1 text-sm leading-relaxed whitespace-pre-line text-foreground/90">
-                    {project.description}
-                  </p>
+                  <ExpandableRichTextContent
+                    id={`project-description-${index}`}
+                    value={project.description}
+                    className="mb-3 text-sm leading-relaxed text-foreground/90"
+                  />
                 )}
 
                 {Array.isArray(project.skills) && project.skills.length > 0 && (
-                  <div className="mt-auto mb-5 flex flex-wrap gap-1.5">
-                    {project.skills.map((skill: any, skillIndex: number) => (
-                      <Badge
-                        key={`${skill?.type || "Autre"}-${skill?.name || "skill"}-${skillIndex}`}
-                        variant="secondary"
-                        className="px-1.5 py-0 text-[10px] font-normal"
-                      >
-                        {skill?.name}
-                      </Badge>
-                    ))}
-                  </div>
+                  <SkillBadges
+                    skills={project.skills}
+                    className="mt-auto mb-5"
+                    badgeClassName="px-1.5 py-0 text-[10px]"
+                  />
                 )}
 
                 {/* Footer Links */}
@@ -599,8 +481,9 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
                   </div>
                 )}
               </div>
-            </div>
-          ))}
+              </div>
+            )
+          })}
         </div>
       )}
     </div>

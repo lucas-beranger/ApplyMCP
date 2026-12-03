@@ -6,19 +6,10 @@ import {
   UPDATE_WORK_EXPERIENCE,
   GET_PERSON,
 } from "../graphql"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { SkillBadges } from "@/components/SkillBadges"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   Dialog,
   DialogContent,
@@ -40,7 +31,6 @@ import {
 import {
   AlertCircle,
   Plus,
-  X,
   MapPin,
   Calendar,
   Briefcase,
@@ -48,30 +38,18 @@ import {
   Trash2,
 } from "lucide-react"
 import { toast } from "sonner"
+import { type SkillGroup } from "@/components/forms/SkillGroupEditor"
+import { ExpandableRichTextContent } from "@/components/forms/RichTextEditor"
+import {
+  WorkExperienceForm,
+  type WorkExperienceFormData,
+} from "@/features/work-experiences/WorkExperienceForm"
 
 interface WorkExperiencesPageProps {
   profileId: string
 }
 
-interface WorkExperienceForm {
-  company: string
-  role: string
-  startDate: string
-  endDate: string
-  location: string
-  contractType: string
-  description: string
-  achievement: string
-}
-
-interface SkillGroup {
-  type: string
-  names: string
-}
-
-const CONTRACT_TYPES = ["CDI", "CDD", "Stage", "Freelance", "Alternance"]
-
-const emptyForm = {
+const emptyForm: WorkExperienceFormData = {
   company: "",
   role: "",
   startDate: "",
@@ -89,7 +67,7 @@ export default function WorkExperiencesPage({
     data,
     loading: queryLoading,
     error: queryError,
-  } = useQuery<any>(GET_PERSON, {
+  } = useQuery(GET_PERSON, {
     variables: { id: profileId },
   })
 
@@ -116,14 +94,14 @@ export default function WorkExperiencesPage({
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
 
-  const [formData, setFormData] = useState<WorkExperienceForm>(emptyForm)
+  const [formData, setFormData] = useState<WorkExperienceFormData>(emptyForm)
   const [skillGroups, setSkillGroups] = useState<SkillGroup[]>([
     { type: "", names: "" },
   ])
 
   const [editIndex, setEditIndex] = useState<number | null>(null)
   const [editFormData, setEditFormData] =
-    useState<WorkExperienceForm>(emptyForm)
+    useState<WorkExperienceFormData>(emptyForm)
   const [editSkillGroups, setEditSkillGroups] = useState<SkillGroup[]>([
     { type: "", names: "" },
   ])
@@ -143,17 +121,33 @@ export default function WorkExperiencesPage({
   }
 
   const handleInputChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
   const handleEditInputChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const { name, value } = e.target
     setEditFormData((prev) => ({ ...prev, [name]: value }))
+  }
+
+  const handleDescriptionChange = (description: string) => {
+    setFormData((current) => ({ ...current, description }))
+  }
+
+  const handleEditDescriptionChange = (description: string) => {
+    setEditFormData((current) => ({ ...current, description }))
+  }
+
+  const handleAchievementChange = (achievement: string) => {
+    setFormData((current) => ({ ...current, achievement }))
+  }
+
+  const handleEditAchievementChange = (achievement: string) => {
+    setEditFormData((current) => ({ ...current, achievement }))
   }
 
   const handleSkillGroupChange = (
@@ -201,12 +195,10 @@ export default function WorkExperiencesPage({
     })
 
     const groupedSkills = (e.skills || []).reduce(
-      (
-        acc: Record<string, string[]>,
-        skill: { type: string; name: string }
-      ) => {
-        if (!acc[skill.type]) acc[skill.type] = []
-        acc[skill.type].push(skill.name)
+      (acc: Record<string, string[]>, skill) => {
+        const type = skill.type ?? "Autre"
+        if (!acc[type]) acc[type] = []
+        if (skill.name) acc[type].push(skill.name)
         return acc
       },
       {}
@@ -285,169 +277,6 @@ export default function WorkExperiencesPage({
     removeError?.message
 
   // Formulaire d'expérience réutilisable (rendu JSX pour éviter la duplication)
-  const renderForm = (
-    isEdit: boolean,
-    data: WorkExperienceForm,
-    handleDataChange: typeof handleInputChange,
-    groups: SkillGroup[],
-    handleGroupChange: typeof handleSkillGroupChange,
-    addGroup: () => void,
-    removeGroup: (idx: number) => void,
-    onSubmit: (e: React.FormEvent) => void,
-    loading: boolean
-  ) => (
-    <form
-      onSubmit={onSubmit}
-      className="max-h-[70vh] space-y-4 overflow-y-auto px-1 pt-4"
-    >
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label>Entreprise *</Label>
-          <Input
-            name="company"
-            value={data.company}
-            onChange={handleDataChange}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label>Poste *</Label>
-          <Input
-            name="role"
-            value={data.role}
-            onChange={handleDataChange}
-            required
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label>Date de début *</Label>
-          <Input
-            type="date"
-            name="startDate"
-            value={data.startDate}
-            onChange={handleDataChange}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label>Date de fin</Label>
-          <Input
-            type="date"
-            name="endDate"
-            value={data.endDate}
-            onChange={handleDataChange}
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label>Localisation</Label>
-          <Input
-            name="location"
-            value={data.location}
-            onChange={handleDataChange}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label>Type de contrat</Label>
-          <Select
-            value={data.contractType}
-            onValueChange={(val) =>
-              handleDataChange({
-                target: { name: "contractType", value: val },
-              } as any)
-            }
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Sélectionner..." />
-            </SelectTrigger>
-            <SelectContent>
-              {CONTRACT_TYPES.map((type) => (
-                <SelectItem key={type} value={type}>
-                  {type}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <Label>Description</Label>
-        <Textarea
-          name="description"
-          value={data.description}
-          onChange={handleDataChange}
-          rows={3}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label>Réalisation principale</Label>
-        <Textarea
-          name="achievement"
-          value={data.achievement}
-          onChange={handleDataChange}
-          rows={2}
-        />
-      </div>
-
-      <div className="space-y-3">
-        <Label>Compétences développées</Label>
-        {groups.map((group, index) => (
-          <div key={index} className="flex items-center gap-2">
-            <Input
-              value={group.type}
-              onChange={(e) => handleGroupChange(index, "type", e.target.value)}
-              placeholder="Type (ex: Frontend)"
-              className="w-1/3"
-            />
-            <Input
-              value={group.names}
-              onChange={(e) =>
-                handleGroupChange(index, "names", e.target.value)
-              }
-              placeholder="Compétences (séparées par une virgule)"
-              className="flex-1"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => removeGroup(index)}
-            >
-              <X className="size-4 text-destructive" />
-            </Button>
-          </div>
-        ))}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={addGroup}
-          className="w-full border-dashed"
-        >
-          <Plus className="mr-2 size-4" />
-          Ajouter un groupe de compétences
-        </Button>
-      </div>
-
-      <div className="flex justify-end pt-4">
-        <Button type="submit" disabled={loading} className="w-full sm:w-auto">
-          {loading
-            ? "Enregistrement..."
-            : isEdit
-              ? "Mettre à jour"
-              : "Ajouter l'expérience"}
-        </Button>
-      </div>
-    </form>
-  )
-
   return (
     <div className="mx-auto max-w-4xl p-6">
       <div className="mb-8 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
@@ -471,17 +300,22 @@ export default function WorkExperiencesPage({
             <DialogHeader>
               <DialogTitle>Ajouter une expérience</DialogTitle>
             </DialogHeader>
-            {renderForm(
-              false,
-              formData,
-              handleInputChange,
-              skillGroups,
-              handleSkillGroupChange,
-              addSkillGroup,
-              removeSkillGroup,
-              handleAddExperience,
-              addLoading
-            )}
+            <WorkExperienceForm
+              value={formData}
+              skillGroups={skillGroups}
+              isEditing={false}
+              isSubmitting={addLoading}
+              onChange={handleInputChange}
+              onDescriptionChange={handleDescriptionChange}
+              onAchievementChange={handleAchievementChange}
+              onContractTypeChange={(contractType) =>
+                setFormData((current) => ({ ...current, contractType }))
+              }
+              onSkillGroupChange={handleSkillGroupChange}
+              onAddSkillGroup={addSkillGroup}
+              onRemoveSkillGroup={removeSkillGroup}
+              onSubmit={handleAddExperience}
+            />
           </DialogContent>
         </Dialog>
       </div>
@@ -499,17 +333,22 @@ export default function WorkExperiencesPage({
           <DialogHeader>
             <DialogTitle>Modifier l'expérience</DialogTitle>
           </DialogHeader>
-          {renderForm(
-            true,
-            editFormData,
-            handleEditInputChange,
-            editSkillGroups,
-            handleEditSkillGroupChange,
-            addEditSkillGroup,
-            removeEditSkillGroup,
-            handleUpdateExperience,
-            editLoading
-          )}
+          <WorkExperienceForm
+            value={editFormData}
+            skillGroups={editSkillGroups}
+            isEditing
+            isSubmitting={editLoading}
+            onChange={handleEditInputChange}
+            onDescriptionChange={handleEditDescriptionChange}
+            onAchievementChange={handleEditAchievementChange}
+            onContractTypeChange={(contractType) =>
+              setEditFormData((current) => ({ ...current, contractType }))
+            }
+            onSkillGroupChange={handleEditSkillGroupChange}
+            onAddSkillGroup={addEditSkillGroup}
+            onRemoveSkillGroup={removeEditSkillGroup}
+            onSubmit={handleUpdateExperience}
+          />
         </DialogContent>
       </Dialog>
 
@@ -616,9 +455,11 @@ export default function WorkExperiencesPage({
                 </div>
 
                 {exp.description && (
-                  <p className="mb-4 text-sm leading-relaxed whitespace-pre-line text-foreground/90">
-                    {exp.description}
-                  </p>
+                  <ExpandableRichTextContent
+                    id={`experience-description-${index}`}
+                    value={exp.description}
+                    className="mb-3 text-sm leading-relaxed text-foreground/90"
+                  />
                 )}
 
                 {exp.achievement && (
@@ -626,25 +467,16 @@ export default function WorkExperiencesPage({
                     <p className="text-sm font-medium text-primary">
                       Réalisation clé
                     </p>
-                    <p className="mt-1 text-sm">{exp.achievement}</p>
+                    <ExpandableRichTextContent
+                      id={`experience-achievement-${index}`}
+                      value={exp.achievement}
+                      className="mt-1 text-sm"
+                    />
                   </div>
                 )}
 
                 {Array.isArray(exp.skills) && exp.skills.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {exp.skills.map((skill: any, skillIndex: number) => (
-                      <Badge
-                        key={`${skill?.type || "Autre"}-${skill?.name || "skill"}-${skillIndex}`}
-                        variant="secondary"
-                        className="text-xs font-normal"
-                      >
-                        {skill?.type ? (
-                          <span className="mr-1 opacity-50">{skill.type}</span>
-                        ) : null}
-                        {skill?.name}
-                      </Badge>
-                    ))}
-                  </div>
+                  <SkillBadges skills={exp.skills} className="mt-2" />
                 )}
               </div>
             </div>

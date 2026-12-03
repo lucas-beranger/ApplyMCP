@@ -30,7 +30,7 @@ interface Skill {
 }
 
 export default function DashboardPage({ profileId }: DashboardPageProps) {
-  const { data, loading, error } = useQuery<any>(GET_PERSON, {
+  const { data, loading, error } = useQuery(GET_PERSON, {
     variables: { id: profileId },
   })
 
