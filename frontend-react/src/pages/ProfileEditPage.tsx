@@ -27,7 +27,7 @@ export default function ProfileEditPage({ profileId }: ProfileEditPageProps) {
     data,
     loading: queryLoading,
     error: queryError,
-  } = useQuery<any>(GET_PERSON, {
+  } = useQuery(GET_PERSON, {
     variables: { id: profileId },
   })
 

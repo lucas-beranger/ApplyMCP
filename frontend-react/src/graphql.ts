@@ -1,8 +1,76 @@
 import { gql } from "@apollo/client"
+import type { TypedDocumentNode } from "@graphql-typed-document-node/core"
+
+export interface Skill {
+  type: string | null
+  name: string | null
+}
+
+export interface Project {
+  title: string
+  description: string | null
+  year: string | null
+  repositoryUrl: string | null
+  liveDemoUrl: string | null
+  skills: Skill[] | null
+}
+
+export interface Education {
+  institution: string
+  description: string | null
+  degree: string | null
+  location: string | null
+  startDate: string | null
+  endDate: string | null
+}
+
+export interface WorkExperience {
+  company: string
+  role: string
+  startDate: string
+  endDate: string | null
+  location: string | null
+  contractType: string | null
+  description: string | null
+  achievement: string | null
+  skills: Skill[] | null
+}
+
+export interface Person {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  birthDate: string | null
+  phoneNumber: string | null
+  address: string | null
+  linkedinUrl: string | null
+  githubUrl: string | null
+  portfolioUrl: string | null
+  summary: string | null
+  skills: string[]
+  hobbies: string[] | null
+  languages: string[] | null
+  projects: Project[] | null
+  educations: Education[] | null
+  workExperiences: WorkExperience[] | null
+}
+
+export interface GetFirstProfileQuery {
+  getFirstProfile: Pick<Person, "id"> | null
+}
+
+export interface GetPersonQuery {
+  getPerson: Person | null
+}
+
+export interface GetPersonVariables {
+  id: string
+}
 
 // Requêtes GraphQL
 
-export const GET_FIRST_PROFILE = gql`
+export const GET_FIRST_PROFILE: TypedDocumentNode<GetFirstProfileQuery> = gql`
   query GetFirstProfile {
     getFirstProfile {
       id
@@ -10,59 +78,60 @@ export const GET_FIRST_PROFILE = gql`
   }
 `
 
-export const GET_PERSON = gql`
-  query GetPerson($id: ID!) {
-    getPerson(id: $id) {
-      id
-      firstName
-      lastName
-      email
-      birthDate
-      phoneNumber
-      address
-      linkedinUrl
-      githubUrl
-      portfolioUrl
-      summary
-      skills
-      hobbies
-      languages
-      projects {
-        title
-        description
-        year
-        repositoryUrl
-        liveDemoUrl
-        skills {
-          type
-          name
+export const GET_PERSON: TypedDocumentNode<GetPersonQuery, GetPersonVariables> =
+  gql`
+    query GetPerson($id: ID!) {
+      getPerson(id: $id) {
+        id
+        firstName
+        lastName
+        email
+        birthDate
+        phoneNumber
+        address
+        linkedinUrl
+        githubUrl
+        portfolioUrl
+        summary
+        skills
+        hobbies
+        languages
+        projects {
+          title
+          description
+          year
+          repositoryUrl
+          liveDemoUrl
+          skills {
+            type
+            name
+          }
         }
-      }
-      educations {
-        institution
-        description
-        degree
-        location
-        startDate
-        endDate
-      }
-      workExperiences {
-        company
-        role
-        startDate
-        endDate
-        location
-        contractType
-        description
-        achievement
-        skills {
-          type
-          name
+        educations {
+          institution
+          description
+          degree
+          location
+          startDate
+          endDate
+        }
+        workExperiences {
+          company
+          role
+          startDate
+          endDate
+          location
+          contractType
+          description
+          achievement
+          skills {
+            type
+            name
+          }
         }
       }
     }
-  }
-`
+  `
 
 export const UPDATE_PERSON = gql`
   mutation UpdatePerson($id: ID!, $input: PersonInput!) {
