@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { RichTextEditor } from "@/components/forms/RichTextEditor"
+import type { SkillCategory } from "@/graphql"
 
 export interface WorkExperienceFormData {
   company: string
@@ -31,6 +32,8 @@ const CONTRACT_TYPES = ["CDI", "CDD", "Stage", "Freelance", "Alternance"]
 interface WorkExperienceFormProps {
   value: WorkExperienceFormData
   skillGroups: SkillGroup[]
+  categories: SkillCategory[]
+  onCreateCategory: (name: string) => Promise<SkillCategory>
   isEditing: boolean
   isSubmitting: boolean
   onChange: (event: ChangeEvent<HTMLInputElement>) => void
@@ -50,6 +53,8 @@ interface WorkExperienceFormProps {
 export function WorkExperienceForm({
   value,
   skillGroups,
+  categories,
+  onCreateCategory,
   isEditing,
   isSubmitting,
   onChange,
@@ -148,11 +153,12 @@ export function WorkExperienceForm({
       </div>
       <SkillGroupEditor
         groups={skillGroups}
+        categories={categories}
+        onCreateCategory={onCreateCategory}
         onChange={onSkillGroupChange}
         onAdd={onAddSkillGroup}
         onRemove={onRemoveSkillGroup}
         label="Compétences développées"
-        typePlaceholder="Type (ex: Frontend)"
         namesPlaceholder="Compétences (séparées par une virgule)"
         addLabel="Ajouter un groupe de compétences"
       />

@@ -2,8 +2,23 @@ import { gql } from "@apollo/client"
 import type { TypedDocumentNode } from "@graphql-typed-document-node/core"
 
 export interface Skill {
-  type: string | null
+  category: SkillCategory | null
   name: string | null
+}
+
+export interface SkillCategory {
+  id: string
+  name: string
+  usageCount: number
+  usages: SkillCategoryUsage[]
+}
+
+export interface SkillCategoryUsage {
+  kind: "WORK_EXPERIENCE" | "PROJECT"
+  title: string | null
+  detail: string | null
+  resourceIndex: number
+  skillNames: string[]
 }
 
 export interface Project {
@@ -68,6 +83,18 @@ export interface GetPersonVariables {
   id: string
 }
 
+export interface GetSkillCategoriesQuery {
+  skillCategories: SkillCategory[]
+}
+
+export interface CreateSkillCategoryMutation {
+  createSkillCategory: SkillCategory
+}
+
+export interface CreateSkillCategoryVariables {
+  name: string
+}
+
 // Requêtes GraphQL
 
 export const GET_FIRST_PROFILE: TypedDocumentNode<GetFirstProfileQuery> = gql`
@@ -103,7 +130,10 @@ export const GET_PERSON: TypedDocumentNode<GetPersonQuery, GetPersonVariables> =
           repositoryUrl
           liveDemoUrl
           skills {
-            type
+            category {
+              id
+              name
+            }
             name
           }
         }
@@ -125,13 +155,70 @@ export const GET_PERSON: TypedDocumentNode<GetPersonQuery, GetPersonVariables> =
           description
           achievement
           skills {
-            type
+            category {
+              id
+              name
+            }
             name
           }
         }
       }
     }
   `
+
+export const GET_SKILL_CATEGORIES: TypedDocumentNode<GetSkillCategoriesQuery> =
+  gql`
+    query GetSkillCategories {
+      skillCategories {
+        id
+        name
+        usageCount
+        usages {
+          kind
+          title
+          detail
+          resourceIndex
+          skillNames
+        }
+      }
+    }
+  `
+
+export const CREATE_SKILL_CATEGORY: TypedDocumentNode<
+  CreateSkillCategoryMutation,
+  CreateSkillCategoryVariables
+> = gql`
+  mutation CreateSkillCategory($name: String!) {
+    createSkillCategory(name: $name) {
+      id
+      name
+    }
+  }
+`
+
+export const DELETE_SKILL_CATEGORY = gql`
+  mutation DeleteSkillCategory($id: ID!) {
+    deleteSkillCategory(id: $id)
+  }
+`
+
+export const UPDATE_SKILL_CATEGORY = gql`
+  mutation UpdateSkillCategory($id: ID!, $name: String!) {
+    updateSkillCategory(id: $id, name: $name) {
+      id
+      name
+    }
+  }
+`
+
+export const MERGE_SKILL_CATEGORIES = gql`
+  mutation MergeSkillCategories($sourceId: ID!, $targetId: ID!) {
+    mergeSkillCategories(sourceId: $sourceId, targetId: $targetId) {
+      id
+      name
+    }
+  }
+`
 
 export const UPDATE_PERSON = gql`
   mutation UpdatePerson($id: ID!, $input: PersonInput!) {
@@ -167,7 +254,10 @@ export const ADD_WORK_EXPERIENCE = gql`
         description
         achievement
         skills {
-          type
+          category {
+            id
+            name
+          }
           name
         }
       }
@@ -193,7 +283,10 @@ export const UPDATE_WORK_EXPERIENCE = gql`
         description
         achievement
         skills {
-          type
+          category {
+            id
+            name
+          }
           name
         }
       }
@@ -215,7 +308,10 @@ export const REMOVE_WORK_EXPERIENCE = gql`
         description
         achievement
         skills {
-          type
+          category {
+            id
+            name
+          }
           name
         }
       }
@@ -285,7 +381,10 @@ export const ADD_PROJECT = gql`
         repositoryUrl
         liveDemoUrl
         skills {
-          type
+          category {
+            id
+            name
+          }
           name
         }
         year
@@ -304,7 +403,10 @@ export const UPDATE_PROJECT = gql`
         repositoryUrl
         liveDemoUrl
         skills {
-          type
+          category {
+            id
+            name
+          }
           name
         }
         year
@@ -323,7 +425,10 @@ export const REMOVE_PROJECT = gql`
         repositoryUrl
         liveDemoUrl
         skills {
-          type
+          category {
+            id
+            name
+          }
           name
         }
         year

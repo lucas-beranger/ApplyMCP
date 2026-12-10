@@ -1,10 +1,15 @@
 type Query {
     getPerson(id: ID!): Person
     getFirstProfile: Person
+    skillCategories: [SkillCategory!]!
 }
 
 type Mutation {
     updatePerson(id: ID!, input: PersonInput!): Person
+    createSkillCategory(name: String!): SkillCategory!
+    updateSkillCategory(id: ID!, name: String!): SkillCategory!
+    mergeSkillCategories(sourceId: ID!, targetId: ID!): SkillCategory!
+    deleteSkillCategory(id: ID!): Boolean
 
     addWorkExperience(profileId: ID!, input: WorkExperienceInput!): Person
     removeWorkExperience(profileId: ID!, index: Int!): Person
@@ -42,8 +47,23 @@ type Person {
 }
 
 type Skill {
-    type: String
+    category: SkillCategory
     name: String
+}
+
+type SkillCategory {
+    id: ID!
+    name: String!
+    usageCount: Int!
+    usages: [SkillCategoryUsage!]!
+}
+
+type SkillCategoryUsage {
+    kind: String!
+    title: String
+    detail: String
+    resourceIndex: Int!
+    skillNames: [String!]!
 }
 
 type WorkExperience {
@@ -106,7 +126,7 @@ input WorkExperienceInput {
 }
 
 input SkillInput {
-    type: String
+    categoryId: ID
     name: String
 }
 

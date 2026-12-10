@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { RichTextEditor } from "@/components/forms/RichTextEditor"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import type { SkillCategory } from "@/graphql"
 
 export interface ProjectFormData {
   title: string
@@ -20,6 +21,8 @@ export interface ProjectFormData {
 interface ProjectFormProps {
   value: ProjectFormData
   skillGroups: SkillGroup[]
+  categories: SkillCategory[]
+  onCreateCategory: (name: string) => Promise<SkillCategory>
   isEditing: boolean
   isSubmitting: boolean
   onChange: (event: ChangeEvent<HTMLInputElement>) => void
@@ -37,6 +40,8 @@ interface ProjectFormProps {
 export function ProjectForm({
   value,
   skillGroups,
+  categories,
+  onCreateCategory,
   isEditing,
   isSubmitting,
   onChange,
@@ -96,11 +101,12 @@ export function ProjectForm({
       </div>
       <SkillGroupEditor
         groups={skillGroups}
+        categories={categories}
+        onCreateCategory={onCreateCategory}
         onChange={onSkillGroupChange}
         onAdd={onAddSkillGroup}
         onRemove={onRemoveSkillGroup}
         label="Technologies et Compétences"
-        typePlaceholder="Type (ex: Backend)"
         namesPlaceholder="Technos (séparées par une virgule)"
         addLabel="Ajouter un groupe de technologies"
       />

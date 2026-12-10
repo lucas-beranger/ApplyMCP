@@ -16,6 +16,7 @@ import ProfileEditPage from "./pages/ProfileEditPage"
 import WorkExperiencesPage from "./pages/WorkExperiencesPage"
 import EducationsPage from "./pages/EducationsPage"
 import ProjectsPage from "./pages/ProjectsPage"
+import SkillCategoriesPage from "./pages/SkillCategoriesPage"
 
 export function App() {
   const { data, loading, error } = useQuery(GET_FIRST_PROFILE)
@@ -83,6 +84,7 @@ export function App() {
               path="/projects"
               element={<ProjectsPage profileId={profileId} />}
             />
+            <Route path="/skill-categories" element={<SkillCategoriesPage />} />
           </Routes>
         </div>
       </SidebarInset>
