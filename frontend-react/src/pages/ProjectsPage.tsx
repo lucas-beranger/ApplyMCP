@@ -1,10 +1,13 @@
-import { useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useQuery, useMutation } from "@apollo/client/react"
+import { useSearchParams } from "react-router-dom"
 import {
   ADD_PROJECT,
   REMOVE_PROJECT,
   UPDATE_PROJECT,
   GET_PERSON,
+  GET_SKILL_CATEGORIES,
+  CREATE_SKILL_CATEGORY,
 } from "../graphql"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -58,6 +61,7 @@ const emptyForm: ProjectFormData = {
 }
 
 export default function ProjectsPage({ profileId }: ProjectsPageProps) {
+  const [searchParams, setSearchParams] = useSearchParams()
   const {
     data,
     loading: queryLoading,
@@ -69,20 +73,44 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
   const [addProject, { loading: addLoading, error: addError }] = useMutation(
     ADD_PROJECT,
     {
-      refetchQueries: [{ query: GET_PERSON, variables: { id: profileId } }],
+      refetchQueries: [
+        { query: GET_PERSON, variables: { id: profileId } },
+        { query: GET_SKILL_CATEGORIES },
+      ],
     }
   )
 
   const [updateProject, { loading: editLoading, error: editError }] =
     useMutation(UPDATE_PROJECT, {
-      refetchQueries: [{ query: GET_PERSON, variables: { id: profileId } }],
+      refetchQueries: [
+        { query: GET_PERSON, variables: { id: profileId } },
+        { query: GET_SKILL_CATEGORIES },
+      ],
     })
 
   const [removeProject, { error: removeError }] = useMutation(REMOVE_PROJECT, {
-    refetchQueries: [{ query: GET_PERSON, variables: { id: profileId } }],
+    refetchQueries: [
+      { query: GET_PERSON, variables: { id: profileId } },
+      { query: GET_SKILL_CATEGORIES },
+    ],
   })
 
   const projects = data?.getPerson?.projects || []
+  const { data: categoriesData } = useQuery(GET_SKILL_CATEGORIES)
+  const categories = categoriesData?.skillCategories ?? []
+  const [createSkillCategory] = useMutation(CREATE_SKILL_CATEGORY, {
+    refetchQueries: [GET_SKILL_CATEGORIES],
+  })
+
+  const handleCreateSkillCategory = async (name: string) => {
+    const { data: categoryData } = await createSkillCategory({
+      variables: { name },
+    })
+    if (!categoryData?.createSkillCategory) {
+      throw new Error("Impossible de créer la catégorie.")
+    }
+    return categoryData.createSkillCategory
+  }
   const sortedProjects = projects
     .map((project: any, index: number) => ({ project, index }))
     .sort((a, b) => {
@@ -98,24 +126,25 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
 
   const [formData, setFormData] = useState<ProjectFormData>(emptyForm)
   const [skillGroups, setSkillGroups] = useState<SkillGroup[]>([
-    { type: "", names: "" },
+    { categoryId: "", names: "" },
   ])
 
   const [editIndex, setEditIndex] = useState<number | null>(null)
   const [editFormData, setEditFormData] = useState<ProjectFormData>(emptyForm)
   const [editSkillGroups, setEditSkillGroups] = useState<SkillGroup[]>([
-    { type: "", names: "" },
+    { categoryId: "", names: "" },
   ])
 
   const parseSkillGroups = (groups: SkillGroup[]) => {
-    const skills: { type: string; name: string }[] = []
+    const skills: { categoryId: string; name: string }[] = []
     groups.forEach((group) => {
       const skillNames = group.names
         .split(",")
         .map((name) => name.trim())
         .filter(Boolean)
+      if (!group.categoryId) return
       skillNames.forEach((name) => {
-        skills.push({ type: group.type, name })
+        skills.push({ categoryId: group.categoryId, name })
       })
     })
     return skills
@@ -145,7 +174,7 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
 
   const handleSkillGroupChange = (
     index: number,
-    field: "type" | "names",
+    field: keyof SkillGroup,
     value: string
   ) => {
     const newSkillGroups = [...skillGroups]
@@ -154,13 +183,13 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
   }
 
   const addSkillGroup = () =>
-    setSkillGroups([...skillGroups, { type: "", names: "" }])
+    setSkillGroups([...skillGroups, { categoryId: "", names: "" }])
   const removeSkillGroup = (index: number) =>
     setSkillGroups(skillGroups.filter((_, i) => i !== index))
 
   const handleEditSkillGroupChange = (
     index: number,
-    field: "type" | "names",
+    field: keyof SkillGroup,
     value: string
   ) => {
     const newSkillGroups = [...editSkillGroups]
@@ -169,11 +198,11 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
   }
 
   const addEditSkillGroup = () =>
-    setEditSkillGroups([...editSkillGroups, { type: "", names: "" }])
+    setEditSkillGroups([...editSkillGroups, { categoryId: "", names: "" }])
   const removeEditSkillGroup = (index: number) =>
     setEditSkillGroups(editSkillGroups.filter((_, i) => i !== index))
 
-  const startEdit = (index: number) => {
+  const startEdit = useCallback((index: number) => {
     const p = projects[index] || {}
     setEditIndex(index)
     setEditFormData({
@@ -186,22 +215,52 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
 
     const groupedSkills = (p.skills || []).reduce(
       (acc: Record<string, string[]>, skill) => {
-        const type = skill.type ?? "Autre"
-        if (!acc[type]) acc[type] = []
-        if (skill.name) acc[type].push(skill.name)
+        const categoryId = skill.category?.id
+        if (!categoryId || !skill.name) return acc
+        if (!acc[categoryId]) acc[categoryId] = []
+        acc[categoryId].push(skill.name)
         return acc
       },
       {}
     )
 
-    const groups = Object.entries(groupedSkills).map(([type, names]) => ({
-      type,
+    const groups = Object.entries(groupedSkills).map(([categoryId, names]) => ({
+      categoryId,
       names: (names as any).join(", "),
     }))
 
-    setEditSkillGroups(groups.length > 0 ? groups : [{ type: "", names: "" }])
+    setEditSkillGroups(
+      groups.length > 0 ? groups : [{ categoryId: "", names: "" }]
+    )
     setIsEditOpen(true)
-  }
+  }, [projects])
+
+  const closeEdit = useCallback(() => {
+    setIsEditOpen(false)
+    setEditIndex(null)
+    if (searchParams.has("edit")) {
+      const nextSearchParams = new URLSearchParams(searchParams)
+      nextSearchParams.delete("edit")
+      setSearchParams(nextSearchParams, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
+
+  useEffect(() => {
+    const requestedIndexValue = searchParams.get("edit")
+    if (requestedIndexValue === null || requestedIndexValue.trim() === "") return
+
+    const requestedIndex = Number(requestedIndexValue)
+    if (
+      isEditOpen ||
+      !Number.isInteger(requestedIndex) ||
+      requestedIndex < 0 ||
+      requestedIndex >= projects.length
+    ) {
+      return
+    }
+    const timeoutId = window.setTimeout(() => startEdit(requestedIndex), 0)
+    return () => window.clearTimeout(timeoutId)
+  }, [isEditOpen, projects.length, searchParams, startEdit])
 
   const handleAddProject = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -214,7 +273,7 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
         variables: { profileId, input: projectInput },
       })
       setFormData(emptyForm)
-      setSkillGroups([{ type: "", names: "" }])
+      setSkillGroups([{ categoryId: "", names: "" }])
       setIsAddOpen(false)
       toast.success("Projet ajouté avec succès !")
     } catch (err: any) {
@@ -233,8 +292,7 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
       await updateProject({
         variables: { profileId, index: editIndex, input: projectInput },
       })
-      setIsEditOpen(false)
-      setEditIndex(null)
+      closeEdit()
       toast.success("Projet modifié avec succès !")
     } catch (err: any) {
       // Handled by editError
@@ -291,6 +349,8 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
             <ProjectForm
               value={formData}
               skillGroups={skillGroups}
+              categories={categories}
+              onCreateCategory={handleCreateSkillCategory}
               isEditing={false}
               isSubmitting={addLoading}
               onChange={handleInputChange}
@@ -312,7 +372,10 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
       )}
 
       {/* Modal d'édition */}
-      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+      <Dialog
+        open={isEditOpen}
+        onOpenChange={(open) => (open ? setIsEditOpen(true) : closeEdit())}
+      >
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Modifier le projet</DialogTitle>
@@ -320,6 +383,8 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
           <ProjectForm
             value={editFormData}
             skillGroups={editSkillGroups}
+            categories={categories}
+            onCreateCategory={handleCreateSkillCategory}
             isEditing
             isSubmitting={editLoading}
             onChange={handleEditInputChange}
@@ -373,12 +438,13 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
                     )}
                   </div>
 
-                  {/* Actions (absolues pour ne pas décaler le titre, opacité 0 par défaut) */}
-                  <div className="absolute top-4 right-4 flex gap-1 rounded-md bg-background/80 p-0.5 opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-hover:opacity-100">
+                  <div className="absolute top-4 right-4 flex gap-1 rounded-md bg-background/80 p-0.5 shadow-sm backdrop-blur-sm">
                     <Button
                       variant="ghost"
                       size="icon"
                       className="size-7 h-7 w-7"
+                      aria-label={`Modifier le projet ${project.title}`}
+                      title="Modifier le projet"
                       onClick={() => startEdit(index)}
                     >
                       <Pencil className="size-3.5" />
@@ -390,6 +456,8 @@ export default function ProjectsPage({ profileId }: ProjectsPageProps) {
                             variant="ghost"
                             size="icon-sm"
                             className="hover:text-destructive-foreground text-destructive transition-colors hover:bg-destructive"
+                            aria-label={`Supprimer le projet ${project.title}`}
+                            title="Supprimer le projet"
                           />
                         }
                       >

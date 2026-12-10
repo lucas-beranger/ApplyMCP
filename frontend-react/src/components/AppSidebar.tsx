@@ -5,6 +5,7 @@ import {
   Briefcase,
   GraduationCap,
   FolderGit2,
+  Tags,
   Sun,
   Moon,
   Monitor,
@@ -31,6 +32,7 @@ const navItems = [
   { title: "Expériences", url: "/experiences", icon: Briefcase },
   { title: "Diplômes", url: "/educations", icon: GraduationCap },
   { title: "Projets", url: "/projects", icon: FolderGit2 },
+  { title: "Catégories", url: "/skill-categories", icon: Tags },
 ]
 
 export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {

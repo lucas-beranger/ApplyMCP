@@ -1,10 +1,13 @@
-import { useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useQuery, useMutation } from "@apollo/client/react"
+import { useSearchParams } from "react-router-dom"
 import {
   ADD_WORK_EXPERIENCE,
   REMOVE_WORK_EXPERIENCE,
   UPDATE_WORK_EXPERIENCE,
   GET_PERSON,
+  GET_SKILL_CATEGORIES,
+  CREATE_SKILL_CATEGORY,
 } from "../graphql"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -39,7 +42,10 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { type SkillGroup } from "@/components/forms/SkillGroupEditor"
-import { ExpandableRichTextContent } from "@/components/forms/RichTextEditor"
+import {
+  CollapsibleAchievementContent,
+  ExpandableRichTextContent,
+} from "@/components/forms/RichTextEditor"
 import {
   WorkExperienceForm,
   type WorkExperienceFormData,
@@ -63,6 +69,7 @@ const emptyForm: WorkExperienceFormData = {
 export default function WorkExperiencesPage({
   profileId,
 }: WorkExperiencesPageProps) {
+  const [searchParams, setSearchParams] = useSearchParams()
   const {
     data,
     loading: queryLoading,
@@ -73,22 +80,46 @@ export default function WorkExperiencesPage({
 
   const [addWorkExperience, { loading: addLoading, error: addError }] =
     useMutation(ADD_WORK_EXPERIENCE, {
-      refetchQueries: [{ query: GET_PERSON, variables: { id: profileId } }],
+      refetchQueries: [
+        { query: GET_PERSON, variables: { id: profileId } },
+        { query: GET_SKILL_CATEGORIES },
+      ],
     })
 
   const [updateWorkExperience, { loading: editLoading, error: editError }] =
     useMutation(UPDATE_WORK_EXPERIENCE, {
-      refetchQueries: [{ query: GET_PERSON, variables: { id: profileId } }],
+      refetchQueries: [
+        { query: GET_PERSON, variables: { id: profileId } },
+        { query: GET_SKILL_CATEGORIES },
+      ],
     })
 
   const [removeWorkExperience, { error: removeError }] = useMutation(
     REMOVE_WORK_EXPERIENCE,
     {
-      refetchQueries: [{ query: GET_PERSON, variables: { id: profileId } }],
+      refetchQueries: [
+        { query: GET_PERSON, variables: { id: profileId } },
+        { query: GET_SKILL_CATEGORIES },
+      ],
     }
   )
 
   const workExperiences = data?.getPerson?.workExperiences || []
+  const { data: categoriesData } = useQuery(GET_SKILL_CATEGORIES)
+  const categories = categoriesData?.skillCategories ?? []
+  const [createSkillCategory] = useMutation(CREATE_SKILL_CATEGORY, {
+    refetchQueries: [GET_SKILL_CATEGORIES],
+  })
+
+  const handleCreateSkillCategory = async (name: string) => {
+    const { data: categoryData } = await createSkillCategory({
+      variables: { name },
+    })
+    if (!categoryData?.createSkillCategory) {
+      throw new Error("Impossible de créer la catégorie.")
+    }
+    return categoryData.createSkillCategory
+  }
 
   // Modals state
   const [isAddOpen, setIsAddOpen] = useState(false)
@@ -96,25 +127,26 @@ export default function WorkExperiencesPage({
 
   const [formData, setFormData] = useState<WorkExperienceFormData>(emptyForm)
   const [skillGroups, setSkillGroups] = useState<SkillGroup[]>([
-    { type: "", names: "" },
+    { categoryId: "", names: "" },
   ])
 
   const [editIndex, setEditIndex] = useState<number | null>(null)
   const [editFormData, setEditFormData] =
     useState<WorkExperienceFormData>(emptyForm)
   const [editSkillGroups, setEditSkillGroups] = useState<SkillGroup[]>([
-    { type: "", names: "" },
+    { categoryId: "", names: "" },
   ])
 
   const parseSkillGroups = (groups: SkillGroup[]) => {
-    const skills: { type: string; name: string }[] = []
+    const skills: { categoryId: string; name: string }[] = []
     groups.forEach((group) => {
       const skillNames = group.names
         .split(",")
         .map((name) => name.trim())
         .filter(Boolean)
+      if (!group.categoryId) return
       skillNames.forEach((name) => {
-        skills.push({ type: group.type, name })
+        skills.push({ categoryId: group.categoryId, name })
       })
     })
     return skills
@@ -152,7 +184,7 @@ export default function WorkExperiencesPage({
 
   const handleSkillGroupChange = (
     index: number,
-    field: "type" | "names",
+    field: keyof SkillGroup,
     value: string
   ) => {
     const newSkillGroups = [...skillGroups]
@@ -161,13 +193,13 @@ export default function WorkExperiencesPage({
   }
 
   const addSkillGroup = () =>
-    setSkillGroups([...skillGroups, { type: "", names: "" }])
+    setSkillGroups([...skillGroups, { categoryId: "", names: "" }])
   const removeSkillGroup = (index: number) =>
     setSkillGroups(skillGroups.filter((_, i) => i !== index))
 
   const handleEditSkillGroupChange = (
     index: number,
-    field: "type" | "names",
+    field: keyof SkillGroup,
     value: string
   ) => {
     const newSkillGroups = [...editSkillGroups]
@@ -176,11 +208,11 @@ export default function WorkExperiencesPage({
   }
 
   const addEditSkillGroup = () =>
-    setEditSkillGroups([...editSkillGroups, { type: "", names: "" }])
+    setEditSkillGroups([...editSkillGroups, { categoryId: "", names: "" }])
   const removeEditSkillGroup = (index: number) =>
     setEditSkillGroups(editSkillGroups.filter((_, i) => i !== index))
 
-  const startEdit = (index: number) => {
+  const startEdit = useCallback((index: number) => {
     const e = workExperiences[index] || {}
     setEditIndex(index)
     setEditFormData({
@@ -196,22 +228,52 @@ export default function WorkExperiencesPage({
 
     const groupedSkills = (e.skills || []).reduce(
       (acc: Record<string, string[]>, skill) => {
-        const type = skill.type ?? "Autre"
-        if (!acc[type]) acc[type] = []
-        if (skill.name) acc[type].push(skill.name)
+        const categoryId = skill.category?.id
+        if (!categoryId || !skill.name) return acc
+        if (!acc[categoryId]) acc[categoryId] = []
+        acc[categoryId].push(skill.name)
         return acc
       },
       {}
     )
 
-    const groups = Object.entries(groupedSkills).map(([type, names]) => ({
-      type,
+    const groups = Object.entries(groupedSkills).map(([categoryId, names]) => ({
+      categoryId,
       names: (names as any).join(", "),
     }))
 
-    setEditSkillGroups(groups.length > 0 ? groups : [{ type: "", names: "" }])
+    setEditSkillGroups(
+      groups.length > 0 ? groups : [{ categoryId: "", names: "" }]
+    )
     setIsEditOpen(true)
-  }
+  }, [workExperiences])
+
+  const closeEdit = useCallback(() => {
+    setIsEditOpen(false)
+    setEditIndex(null)
+    if (searchParams.has("edit")) {
+      const nextSearchParams = new URLSearchParams(searchParams)
+      nextSearchParams.delete("edit")
+      setSearchParams(nextSearchParams, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
+
+  useEffect(() => {
+    const requestedIndexValue = searchParams.get("edit")
+    if (requestedIndexValue === null || requestedIndexValue.trim() === "") return
+
+    const requestedIndex = Number(requestedIndexValue)
+    if (
+      isEditOpen ||
+      !Number.isInteger(requestedIndex) ||
+      requestedIndex < 0 ||
+      requestedIndex >= workExperiences.length
+    ) {
+      return
+    }
+    const timeoutId = window.setTimeout(() => startEdit(requestedIndex), 0)
+    return () => window.clearTimeout(timeoutId)
+  }, [isEditOpen, searchParams, startEdit, workExperiences.length])
 
   const handleAddExperience = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -224,7 +286,7 @@ export default function WorkExperiencesPage({
         variables: { profileId, input: experienceInput },
       })
       setFormData(emptyForm)
-      setSkillGroups([{ type: "", names: "" }])
+      setSkillGroups([{ categoryId: "", names: "" }])
       setIsAddOpen(false)
       toast.success("Expérience ajoutée avec succès !")
     } catch (err: any) {
@@ -243,8 +305,7 @@ export default function WorkExperiencesPage({
       await updateWorkExperience({
         variables: { profileId, index: editIndex, input: experienceInput },
       })
-      setIsEditOpen(false)
-      setEditIndex(null)
+      closeEdit()
       toast.success("Expérience modifiée avec succès !")
     } catch (err: any) {
       // Error handled by editError
@@ -303,6 +364,8 @@ export default function WorkExperiencesPage({
             <WorkExperienceForm
               value={formData}
               skillGroups={skillGroups}
+              categories={categories}
+              onCreateCategory={handleCreateSkillCategory}
               isEditing={false}
               isSubmitting={addLoading}
               onChange={handleInputChange}
@@ -328,7 +391,10 @@ export default function WorkExperiencesPage({
       )}
 
       {/* Modal d'édition */}
-      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+      <Dialog
+        open={isEditOpen}
+        onOpenChange={(open) => (open ? setIsEditOpen(true) : closeEdit())}
+      >
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Modifier l'expérience</DialogTitle>
@@ -336,6 +402,8 @@ export default function WorkExperiencesPage({
           <WorkExperienceForm
             value={editFormData}
             skillGroups={editSkillGroups}
+            categories={categories}
+            onCreateCategory={handleCreateSkillCategory}
             isEditing
             isSubmitting={editLoading}
             onChange={handleEditInputChange}
@@ -390,12 +458,13 @@ export default function WorkExperiencesPage({
                     <p className="font-medium text-primary">{exp.company}</p>
                   </div>
 
-                  {/* Actions (apparaissent au hover sur desktop) */}
-                  <div className="flex gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100">
+                  <div className="flex gap-1">
                     <Button
                       variant="ghost"
                       size="icon"
                       className="size-8"
+                      aria-label={`Modifier l'expérience chez ${exp.company}`}
+                      title="Modifier l'expérience"
                       onClick={() => startEdit(index)}
                     >
                       <Pencil className="size-4" />
@@ -407,6 +476,8 @@ export default function WorkExperiencesPage({
                             variant="ghost"
                             size="icon-sm"
                             className="hover:text-destructive-foreground text-destructive transition-colors hover:bg-destructive"
+                            aria-label={`Supprimer l'expérience chez ${exp.company}`}
+                            title="Supprimer l'expérience"
                           />
                         }
                       >
@@ -467,7 +538,7 @@ export default function WorkExperiencesPage({
                     <p className="text-sm font-medium text-primary">
                       Réalisation clé
                     </p>
-                    <ExpandableRichTextContent
+                    <CollapsibleAchievementContent
                       id={`experience-achievement-${index}`}
                       value={exp.achievement}
                       className="mt-1 text-sm"

@@ -14,21 +14,23 @@ export function SkillBadges({
   className,
   badgeClassName,
 }: SkillBadgesProps) {
-  const skillsByType = skills.reduce<Map<string, string[]>>((groups, skill) => {
+  const skillsByCategory = skills.reduce<Map<string, string[]>>((groups, skill) => {
     if (!skill.name) return groups
 
-    const type = skill.type || "Autre"
-    const names = groups.get(type) || []
+    const category = skill.category?.name
+    if (!category) return groups
+
+    const names = groups.get(category) || []
     names.push(skill.name)
-    groups.set(type, names)
+    groups.set(category, names)
     return groups
   }, new Map())
 
   return (
     <div className={cn("flex flex-wrap gap-x-3 gap-y-1.5", className)}>
-      {[...skillsByType.entries()].map(([type, names]) => (
-        <div key={type} className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">{type}</span>
+      {[...skillsByCategory.entries()].map(([category, names]) => (
+        <div key={category} className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-muted-foreground">{category}</span>
           {names.map((name, index) => (
             <Badge
               key={`${name}-${index}`}

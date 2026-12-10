@@ -18,6 +18,7 @@ import {
 } from "react"
 
 import { Button } from "@/components/ui/button"
+import { splitRichTextSections } from "@/lib/rich-text-sections"
 import { cn } from "@/lib/utils"
 
 interface RichTextEditorProps {
@@ -262,5 +263,44 @@ export function ExpandableRichTextContent({
         </Button>
       )}
     </>
+  )
+}
+
+/**
+ * Gives achievements containing several h3 project headings a compact,
+ * individually expandable presentation. Existing one-block achievements keep
+ * the regular expandable preview.
+ */
+export function CollapsibleAchievementContent({
+  value,
+  className,
+  id,
+}: ExpandableRichTextContentProps) {
+  const sections = splitRichTextSections(value)
+
+  if (!sections.length) {
+    return <ExpandableRichTextContent id={id} value={value} className={className} />
+  }
+
+  return (
+    <div className="mt-2 divide-y rounded-lg border bg-background/50">
+      {sections.map((section, index) => (
+        <details key={`${section.title}-${index}`} open={index === 0} className="group">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm font-medium marker:hidden hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
+            <span className="truncate">{section.title}</span>
+            <span className="shrink-0 text-xs font-normal text-muted-foreground group-open:hidden">
+              Voir
+            </span>
+            <span className="hidden shrink-0 text-xs font-normal text-muted-foreground group-open:inline">
+              Réduire
+            </span>
+          </summary>
+          <RichTextContent
+            value={section.content}
+            className={cn("px-3 pb-3 text-sm", className)}
+          />
+        </details>
+      ))}
+    </div>
   )
 }

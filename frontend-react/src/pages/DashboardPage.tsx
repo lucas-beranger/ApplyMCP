@@ -26,7 +26,7 @@ interface DashboardPageProps {
 
 interface Skill {
   name: string
-  type: string
+  category: { name: string } | null
 }
 
 export default function DashboardPage({ profileId }: DashboardPageProps) {
@@ -53,9 +53,10 @@ export default function DashboardPage({ profileId }: DashboardPageProps) {
 
     return skills.reduce(
       (acc, skill) => {
-        const { type, name } = skill
-        if (!acc[type]) acc[type] = []
-        if (!acc[type].includes(name)) acc[type].push(name)
+        const category = skill.category?.name
+        if (!category) return acc
+        if (!acc[category]) acc[category] = []
+        if (!acc[category].includes(skill.name)) acc[category].push(skill.name)
         return acc
       },
       {} as Record<string, string[]>

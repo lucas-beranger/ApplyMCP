@@ -17,6 +17,7 @@ public class PersonService {
 
     private final PersonRepository personRepository;
     private final PersonMapper personMapper;
+    private final SkillCategoryService skillCategoryService;
 
     /**
      * Retrieves a Person object by its unique identifier.
@@ -79,6 +80,7 @@ public class PersonService {
      */
     public Person addWorkExperience(String profileId, WorkExperience workExperience){
         Person person = getPersonById(profileId);
+        skillCategoryService.validateCategoryReferences(workExperience.getSkills());
         if (person.getWorkExperiences() == null) {
             person.setWorkExperiences(new ArrayList<>());
         }
@@ -94,6 +96,7 @@ public class PersonService {
      */
     public Person addProject(String profileId, Project project){
         Person person = getPersonById(profileId);
+        skillCategoryService.validateCategoryReferences(project.getSkills());
         if (person.getProjects() == null) {
             person.setProjects(new ArrayList<>());
         }
@@ -112,6 +115,7 @@ public class PersonService {
     public Person updateWorkExperience(String profileId, int index, WorkExperience workExperience) {
         Person person = getPersonById(profileId);
         if (person.getWorkExperiences() != null && index >= 0 && index < person.getWorkExperiences().size()) {
+            skillCategoryService.validateCategoryReferences(workExperience.getSkills());
             person.getWorkExperiences().set(index, workExperience);
             return personRepository.save(person);
         }
@@ -147,6 +151,7 @@ public class PersonService {
     public Person updateProject(String profileId, int index, Project project) {
         Person person = getPersonById(profileId);
         if (person.getProjects() != null && index >= 0 && index < person.getProjects().size()) {
+            skillCategoryService.validateCategoryReferences(project.getSkills());
             person.getProjects().set(index, project);
             return personRepository.save(person);
         }
